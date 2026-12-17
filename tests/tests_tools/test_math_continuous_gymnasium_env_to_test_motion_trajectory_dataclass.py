@@ -2,7 +2,7 @@
 """
 Tests for ``math_gymnasium.tools.utils.math_continuous_gymnasium_env_to_test_motion_trajectory_dataclass``.
 
-``pose_observed`` and ``pose_gt`` are the noisy and the clean path. ``target_pose`` must
+``pose_ego`` and ``pose_gt`` are the noisy and the clean path. ``target_pose`` must
 hold the field name given by the required ``target_pose`` keyword.
 """
 import numpy as np
@@ -59,20 +59,20 @@ def math_trajectory():
 
 class TestMathTestMotionTrajectoryConverter:
 
-    def test_pose_observed_and_pose_gt_are_the_noisy_and_clean_paths(self, math_trajectory):
+    def test_pose_ego_and_pose_gt_are_the_noisy_and_clean_paths(self, math_trajectory):
         trj, poses, poses_with_noise = math_trajectory
 
         converted = math_continuous_gymnasium_env_to_test_motion_trajectory_dataclass(
-            trj, target_pose="pose_observed"
+            trj, target_pose="pose_ego"
         )
 
-        np.testing.assert_array_equal(converted.pose_observed, poses_with_noise)
+        np.testing.assert_array_equal(converted.pose_ego, poses_with_noise)
         np.testing.assert_array_equal(converted.pose_gt, poses)
-        assert converted.orientation_observed is None
+        assert converted.orientation_ego is None
 
     @pytest.mark.parametrize(
         "target_pose, expected_key",
-        [("pose_observed", "poses_with_noise"), ("pose_gt", "poses")],
+        [("pose_ego", "poses_with_noise"), ("pose_gt", "poses")],
     )
     def test_target_pose_names_the_selected_array(
         self, math_trajectory, target_pose, expected_key

@@ -39,13 +39,13 @@ def math_continuous_gymnasium_env_to_test_motion_trajectory_dataclass(
 
     motion_container = TestMotionTrajectoryDataclass(
         feature_name=f"{trj.feature_name} test trajectory",
-        pose_observed=trj.state_axes.poses_with_noise,
+        pose_ego=trj.state_axes.poses_with_noise,
         observations=trj.state_axes.obs_with_noise,
         actions=trj.time_axis.obs_with_noise,
         timestamps=trj.time_axis.wall,
         pose_gt=trj.state_axes.poses,
         orientation_gt=None,
-        orientation_observed=None,
+        orientation_ego=None,
         obs_are_velocity=trj.obs_are_velocity,
         velocity_frame="world",
         target_pose=target_pose,
