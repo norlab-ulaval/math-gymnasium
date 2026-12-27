@@ -1,5 +1,6 @@
 # coding=utf-8
-from typing import Optional, Tuple
+import functools
+from typing import Callable, Optional, Sequence, Tuple
 
 import numpy as np
 import omegaconf
@@ -18,6 +19,23 @@ DIM_X = 0
 DIM_Y = 1
 DIM_Z = 2
 LEGEND_BBOX_TO_ANCHOR = (1.0, 0.99)
+
+
+def _cfg_readonly_scope(func: Callable) -> Callable:
+    """
+    Make ``cfg`` read-only for the duration of the decorated plotting function only.
+
+    The caller's ``cfg`` read-only flag is restored on exit (including on exception), so plotting
+    never leaks a permanent read-only state to downstream code that legitimately writes to ``cfg``
+    (e.g., the RLRP-839 resume driver rebuilding a model/trainer for each candidate).
+    """
+
+    @functools.wraps(func)
+    def wrapper(cfg: omegaconf.DictConfig, *args, **kwargs):
+        with omegaconf.flag_override(cfg, "readonly", True):
+            return func(cfg, *args, **kwargs)
+
+    return wrapper
 
 
 def prep_arbitrary_dimension_observation_prediction_output_for_1D_plotting(
@@ -51,6 +69,7 @@ def prep_arbitrary_dimension_observation_prediction_output_for_1D_plotting(
     return pred_sdim, pred_logvar_sdim
 
 
+@_cfg_readonly_scope
 def three_dimension_environment_space_plot(
     cfg: omegaconf.DictConfig,
     time_space: np.ndarray,
@@ -67,13 +86,27 @@ def three_dimension_environment_space_plot(
     show_explorable_space=True,
     extra_info_str: str = None,
     experiment_id: Optional[str] = None,
+    axes_limits: Optional[Sequence[Sequence[float]]] = None,
 ) -> Tuple[plt.Figure, plt.Axes, plt.Axes, plt.Axes, plt.Axes]:
-    omegaconf.OmegaConf.set_readonly(cfg, True)
-
+    """
+    :param axes_limits: Optional fixed state-space limits ``[[x_min, x_max], [y_min, y_max],
+        [z_min, z_max]]``. When given, the 3D subplot and the y axis of the x, y, z 1D subplots use
+        these limits instead of the ones fitted to the data, so that figures of several
+        trajectories share the same bounding box. Default ``None`` keeps the fitted limits.
+    """
     if subplot_1d_interval is None:
         subplot_1d_interval = slice(0, time_space.size - 1)
     else:
         assert isinstance(subplot_1d_interval, slice)
+
+    if axes_limits is not None:
+        axes_limits = np.asarray(axes_limits, dtype=float)
+        assert axes_limits.shape == (3, 2), (
+            f"`axes_limits` must be 3 [min, max] pairs (x, y, z), got shape {axes_limits.shape}"
+        )
+        assert np.all(axes_limits[:, 0] < axes_limits[:, 1]), (
+            f"`axes_limits` pairs must be [min, max] with min < max, got {axes_limits.tolist()}"
+        )
 
     fig: plt.Figure = plt.figure(figsize=figsize, dpi=figdpi)  # default dpi=100
 
@@ -94,6 +127,11 @@ def three_dimension_environment_space_plot(
         zorder=4,  # Put in front of predictions
         axlim_clip=True,
     )
+
+    if axes_limits is not None:
+        ax_3d.set_xlim(*axes_limits[DIM_X])
+        ax_3d.set_ylim(*axes_limits[DIM_Y])
+        ax_3d.set_zlim(*axes_limits[DIM_Z])
 
     # Quick-hack to prevent 3D aspect ratio skewing
     # Credit: https://stackoverflow.com/a/72928548
@@ -213,6 +251,11 @@ def three_dimension_environment_space_plot(
         skip_label=True,
         show_explorable_space=show_explorable_space,
     )
+
+    if axes_limits is not None:
+        ax_z.set_ylim(*axes_limits[DIM_Z])
+        ax_y.set_ylim(*axes_limits[DIM_Y])
+        ax_x.set_ylim(*axes_limits[DIM_X])
 
     ax_z.set_ylabel("z", fontsize=16, **AXIS_LABEL_STYLE)
     ax_y.set_ylabel("y", fontsize=16, **AXIS_LABEL_STYLE)
@@ -426,6 +469,7 @@ def _setup_1d_axis_subplot(
     return axis
 
 
+@_cfg_readonly_scope
 def three_dimension_prediction_plot(
     cfg: omegaconf.DictConfig,
     time_space: np.ndarray,
@@ -447,8 +491,6 @@ def three_dimension_prediction_plot(
     extra_info_str: Optional[str] = None,
     experiment_id: Optional[str] = None,
 ) -> Tuple[plt.Figure, plt.Axes, plt.Axes, plt.Axes, plt.Axes]:
-    omegaconf.OmegaConf.set_readonly(cfg, True)
-
     if not subplot_1d_interval:
         subplot_1d_interval = slice(0, len(time_space) - 1)
     else:

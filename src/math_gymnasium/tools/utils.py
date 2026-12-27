@@ -7,6 +7,7 @@ from math_gymnasium.envs.arbitrary_dim_math_continuous import (
     MathContinuousGymnasium,
 )
 from trajectory_container_tools.dataclasses.erll_trajectory_dataclass import (
+    TARGET_POSE_FIELDS,
     TestMotionTrajectoryDataclass,
 )
 from trajectory_container_tools.dataclasses.math_gymnasium_trajectory_dataclass import (
@@ -16,6 +17,8 @@ from trajectory_container_tools.dataclasses.math_gymnasium_trajectory_dataclass 
 
 def math_continuous_gymnasium_env_to_test_motion_trajectory_dataclass(
     test_env: Union[MathEnvTrajectoryDataclass, MathContinuousGymnasium],
+    *,
+    target_pose: str,
 ) -> TestMotionTrajectoryDataclass:
 
     trj: MathEnvTrajectoryDataclass
@@ -29,16 +32,23 @@ def math_continuous_gymnasium_env_to_test_motion_trajectory_dataclass(
             f"`MathContinuousGymnasium` but `{type(test_env)}` was given."
         )
 
+    if target_pose not in TARGET_POSE_FIELDS:
+        raise ValueError(
+            f"`target_pose={target_pose!r}` not in {list(TARGET_POSE_FIELDS)}."
+        )
+
     motion_container = TestMotionTrajectoryDataclass(
         feature_name=f"{trj.feature_name} test trajectory",
-        pose=trj.state_axes.poses_with_noise,
+        pose_ego=trj.state_axes.poses_with_noise,
         observations=trj.state_axes.obs_with_noise,
         actions=trj.time_axis.obs_with_noise,
         timestamps=trj.time_axis.wall,
         pose_gt=trj.state_axes.poses,
         orientation_gt=None,
+        orientation_ego=None,
         obs_are_velocity=trj.obs_are_velocity,
-        velocity_frame="world"
+        velocity_frame="world",
+        target_pose=target_pose,
     )
 
     test_env.close()
